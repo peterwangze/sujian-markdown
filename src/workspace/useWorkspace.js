@@ -38,6 +38,7 @@ export function useWorkspace(notify, beforeClose) {
   const settingsRef = useRef(settings)
   const closed = useRef([])
   const pendingSaves = useRef(new Map())
+  const fileTask = useRef(Promise.resolve())
   const draftTasks = useRef(new Map())
   const writtenDrafts = useRef(new Map())
   const closing = useRef(new Set())
@@ -192,9 +193,51 @@ export function useWorkspace(notify, beforeClose) {
     return serializedPreferences.current
   }, [])
 
+  // A save already in progress finishes at the old path. A subsequent save
+  // waits until the move (including an undo) has updated the open drafts.
+  const operateFile = useCallback((action, path, value) => {
+    beforeClose()
+    const task = Promise.allSettled([fileTask.current, ...pendingSaves.current.values()]).then(async () => {
+      if (action === 'duplicate') return desktop.duplicatePath(path, value)
+      let from = path
+      let to
+      if (action === 'undo') {
+        const operation = await desktop.undoFileOperation()
+        if (operation?.kind !== 'move') return null
+        from = operation.to
+        to = operation.from
+      } else {
+        to = action === 'rename' ? await desktop.renamePath(path, value) : await desktop.movePath(path, value)
+      }
+      if (to === from) return to
+      const original = fileKey(from)
+      const remap = current => {
+        const key = fileKey(current)
+        if (key === original) return to
+        return key?.startsWith(original + (desktop.platform === 'win32' ? '\\' : '/')) ? to + current.slice(from.length) : current
+      }
+      const moveDoc = doc => {
+        const path = remap(doc.path)
+        if (path === doc.path) return doc
+        const name = path.split(/[\\/]/).at(-1)
+        const conflict = doc.conflict?.document
+          ? { document: { ...doc.conflict.document, path, name } } : doc.conflict
+        return { ...doc, path, name, conflict }
+      }
+      commit(previous => ({ ...previous, docs: previous.docs.map(moveDoc) }))
+      closed.current = closed.current.map(moveDoc)
+      configure(previous => ({
+        workspace: remap(previous.workspace), pinned: [...new Set(previous.pinned.map(remap))],
+        recent: [...new Set(previous.recent.map(remap))],
+      }))
+      return to
+    })
+    fileTask.current = task
+    return task
+  }, [beforeClose, commit, configure])
+
   const save = useCallback((id, options = {}) => {
-    const previous = pendingSaves.current.get(id) ?? Promise.resolve()
-    const task = previous.catch(() => {}).then(async () => {
+    const task = Promise.allSettled([fileTask.current, pendingSaves.current.get(id)]).then(async () => {
       const current = stateRef.current.docs.find(doc => doc.id === id)
       if (!current) return false
       if (current.path && !options.saveAs && !options.force && !isDirty(current)) return true
@@ -232,7 +275,7 @@ export function useWorkspace(notify, beforeClose) {
 
   const unsavedForUpdate = useCallback(async () => {
     beforeClose()
-    await Promise.allSettled(pendingSaves.current.values())
+    await Promise.allSettled([fileTask.current, ...pendingSaves.current.values()])
     return stateRef.current.docs.filter(isDirty)
   }, [beforeClose])
 
@@ -397,7 +440,7 @@ export function useWorkspace(notify, beforeClose) {
   useEffect(() => desktop.onBeforeClose?.(async () => {
     try {
       beforeClose()
-      await Promise.allSettled(pendingSaves.current.values())
+      await Promise.allSettled([fileTask.current, ...pendingSaves.current.values()])
       await persistDrafts()
       await serializedPreferences.current
       await desktop.finishClose()
@@ -410,7 +453,7 @@ export function useWorkspace(notify, beforeClose) {
   return {
     docs: state.docs, active: state.docs.find(doc => doc.id === state.activeId), settings, ready, saving, recoverable,
     select, configure, add, append, amend, close, reopen, openFiles, openPath, getDocument, getDocumentByPath, replaceDocumentText, replaceReviewedText, save, resolveConflict, recover,
-    unsavedForUpdate, prepareUpdateExit,
+    unsavedForUpdate, prepareUpdateExit, operateFile,
     removeRecovery: async id => { await discardDraft(id); setRecoverable(items => items.filter(item => item.id !== id)) },
   }
 }

@@ -28,7 +28,7 @@ const builtVersion = typeof __SUJIAN_VERSION__ === 'string' ? __SUJIAN_VERSION__
 
 const visualExports = new Set(['pdf', 'html', 'html-plain', 'png', 'docx', 'epub', 'print'])
 const fileActions = [
-  ['rename', '重命名'], ['move', '移动到…'], ['duplicate', '复制'], ['trash', '移到回收站'],
+  ['tree-cut', '剪切'], ['tree-copy', '复制'], ['rename', '重命名'], ['trash', '移到回收站'],
   ['reveal', '在文件管理器中显示'], ['undo', '撤销文件操作'],
 ]
 const leaf = path => path?.split(/[\\/]/).filter(Boolean).at(-1) ?? ''
@@ -88,6 +88,8 @@ export default function App() {
   const [selection, setSelection] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [folderToExpand, setFolderToExpand] = useState(null)
+  const [transferSource, setTransferSource] = useState(null)
+  const transferring = useRef(false)
   const [createdFileFocus, setCreatedFileFocus] = useState(null)
   const [context, setContext] = useState(null)
   const imageCollection = useRef(null)
@@ -722,6 +724,7 @@ export default function App() {
         ...(pinned ? [['unpin', '取消固定']] : [['pin', '固定文件夹']]),
         ...(pinned && !current ? [['set-workspace', '设为工作区']] : []),
         ...(current && desktop.openFolder ? [['add-folder', '添加文件夹…']] : [])],
+        ...(transferSource ? [[['tree-paste', '粘贴']]] : []),
         ...(item.path && desktop.gitWorkspaceStatus ? [[['git-workspace', 'Git 版本管理…']]] : []), fileActions]
     }
     const documentActions = [['review', '审阅修订稿']]
@@ -826,10 +829,14 @@ export default function App() {
       else if (item.path) run(() => openDocumentPath(item.path))
     }
     if (key === 'close-document' && doc) closeTab(doc.id)
-    if (['create-file', 'rename', 'trash', 'mkdir', 'move'].includes(key)) setDialog({ type: key, item })
+    if (key.startsWith('tree-')) treeAction(key, item.path)
+    if (['create-file', 'rename', 'trash', 'mkdir'].includes(key)) setDialog({ type: key, item })
     if (key === 'reveal') run(() => desktop.showItemInFolder(item.path))
-    if (key === 'duplicate') run(async () => { await desktop.duplicatePath(item.path); setRefresh(previous => previous + 1) })
-    if (key === 'undo') run(async () => { await desktop.undoFileOperation(); setRefresh(previous => previous + 1) })
+    if (key === 'undo') run(async () => {
+      await workspace.operateFile('undo')
+      setTransferSource(null)
+      setRefresh(previous => previous + 1)
+    })
     if (key === 'add-folder') addFolder()
     if (key === 'pin' && !settings.pinned.includes(item.path)) {
       configure({ pinned: [...settings.pinned, item.path] })
@@ -855,17 +862,41 @@ export default function App() {
     })
   }
 
+  function treeAction(action, path) {
+    if (action === 'tree-cancel') return setTransferSource(null)
+    if (!path) return
+    if (action === 'tree-paste') {
+      if (transferSource) transfer(transferSource, path)
+      return
+    }
+    setTransferSource({ path, move: action === 'tree-cut' })
+    if (!settings.sidebar) configure({ sidebar: true })
+    setSidebar('files')
+  }
+
+  async function transfer(source, folder) {
+    if (transferring.current) return
+    transferring.current = true
+    try {
+      const next = await workspace.operateFile(source.move ? 'move' : 'duplicate', source.path, folder)
+      if (source.move) setTransferSource(previous => previous?.path === source.path ? null : previous)
+      if (next === source.path) return
+      setFolderToExpand({ path: folder })
+      setRefresh(previous => previous + 1)
+      notify((source.move ? '已移动 ' : '已复制 ') + leaf(next) + ' → ' + (leaf(folder) || folder))
+    } catch (error) {
+      notify(error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''), true)
+    } finally {
+      transferring.current = false
+    }
+  }
+
   function submitPath(key, value) {
     const item = dialog.item
     return run(async () => {
-      const next = key === 'rename' ? await desktop.renamePath(item.path, value) :
-        key === 'move' ? await desktop.movePath(item.path, value) : await desktop.createDirectory(item.path, value)
-      if (key !== 'mkdir') for (const doc of docs) {
-        if (doc.path === item.path) amend(doc.id, { path: next, name: leaf(next) })
-        else if (item.kind === 'directory' && (doc.path?.startsWith(item.path + '/') || doc.path?.startsWith(item.path + '\\'))) {
-          amend(doc.id, { path: next + doc.path.slice(item.path.length) })
-        }
-      }
+      if (key === 'rename') await workspace.operateFile(key, item.path, value)
+      else await desktop.createDirectory(item.path, value)
+      if (key === 'rename') setTransferSource(null)
       setRefresh(previous => previous + 1)
       closeDialog()
     })
@@ -886,6 +917,7 @@ export default function App() {
       {settings.sidebar && <Sidebar workspace={workspace} sidebar={sidebar} setSidebar={setSidebar} outline={outline}
         jump={jump} addFolder={addFolder} searchFolder={() => action('search-folder')} refresh={refresh} folderToExpand={folderToExpand} notify={notify}
         openRecovery={() => setDialog({ type: 'recovery' })} onContext={openContext}
+        transferSource={transferSource} onTreeAction={treeAction} onTransfer={transfer}
         onOpenPath={openDocumentPath} onSelectDocument={selectDocument}/>}
       <main className="work-area" onDragOver={event => {
         if ([...event.dataTransfer.types].includes('Files')) event.preventDefault()
@@ -1077,9 +1109,9 @@ export default function App() {
     {context && <DocumentContextMenu context={context} groups={contextGroups(context.item)} onAction={contextAction} onDismiss={dismissContext}/>}
     {dialog?.type === 'create-file' && <NewFileDialog folder={dialog.item.path} close={closeDialog}
       create={name => createFileInFolder(dialog.item.path, name)}/>}
-    {['rename', 'move', 'mkdir'].includes(dialog?.type) && <Modal title={{ rename: '重命名', move: '移动到文件夹', mkdir: '新建子文件夹' }[dialog.type]} onClose={closeDialog}>
+    {['rename', 'mkdir'].includes(dialog?.type) && <Modal title={dialog.type === 'rename' ? '重命名' : '新建子文件夹'} onClose={closeDialog}>
       <form onSubmit={event => { event.preventDefault(); submitPath(dialog.type, new FormData(event.currentTarget).get('name')) }}>
-        <label className="text-setting">{dialog.type === 'move' ? '目标文件夹的完整路径' : '名称'}
+        <label className="text-setting">名称
           <input name="name" required autoFocus defaultValue={dialog.type === 'rename' ? dialog.item.name : ''}/></label>
         <footer><button type="button" onClick={closeDialog}>取消</button><button type="submit" className="primary">确定</button></footer>
       </form>
@@ -1087,7 +1119,7 @@ export default function App() {
     {dialog?.type === 'trash' && <Modal title="移到回收站？" onClose={closeDialog}>
       <p className="modal-detail">{dialog.item.name}</p><footer><button onClick={closeDialog}>取消</button>
         <button className="danger" onClick={() => run(async () => {
-          await desktop.trashPath(dialog.item.path); setRefresh(previous => previous + 1); closeDialog()
+          await desktop.trashPath(dialog.item.path); setTransferSource(null); setRefresh(previous => previous + 1); closeDialog()
         })}>移到回收站</button></footer>
     </Modal>}
     {updateInstall.dialog}

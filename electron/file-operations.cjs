@@ -17,14 +17,38 @@ async function exists(filePath) {
   }));
 }
 
-function createFileOperations() {
+async function targetFolder(source, folder) {
+  if (typeof folder !== 'string' || !path.isAbsolute(folder)) throw new Error('请在文件树中选择目标文件夹。');
+  const target = path.resolve(folder);
+  if (!(await fs.stat(target).catch(() => null))?.isDirectory()) throw new Error('目标文件夹不存在或无法访问。');
+  if ((await fs.lstat(source)).isDirectory()) {
+    const relative = path.relative(await fs.realpath(source), await fs.realpath(target));
+    if (!relative || (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep))) {
+      throw new Error('不能把文件夹放到自身或其子文件夹中。');
+    }
+  }
+  return target;
+}
+
+function createFileOperations(knownDocuments) {
   const undo = [];
 
   function relocate(from, to, track = true) {
     return serialized(to, async () => {
       if (from === to) return to;
-      if (pathKey(from) !== pathKey(to) && await exists(to)) throw new Error('目标位置已有同名文件。');
-      await fs.rename(from, to);
+      if (pathKey(from) !== pathKey(to) && await exists(to)) throw new Error('目标位置已有同名文件或文件夹，请先重命名或选择其他位置。');
+      try {
+        await fs.rename(from, to);
+      } catch (error) {
+        if (error.code === 'EXDEV') throw new Error('无法直接跨磁盘移动，请在文件树复制后粘贴。');
+        throw error;
+      }
+      const oldKey = pathKey(from);
+      for (const [key, value] of [...knownDocuments]) {
+        if (key !== oldKey && !key.startsWith(oldKey + path.sep)) continue;
+        knownDocuments.delete(key);
+        knownDocuments.set(pathKey(to) + key.slice(oldKey.length), value);
+      }
       if (track) undo.push({ kind: 'move', from, to });
       return to;
     });
@@ -35,31 +59,43 @@ function createFileOperations() {
       const from = path.resolve(filePath);
       return relocate(from, path.join(path.dirname(from), validateName(name)));
     },
-    movePath(filePath, destinationFolder) {
+    async movePath(filePath, destinationFolder) {
       const from = path.resolve(filePath);
-      return relocate(from, path.join(path.resolve(destinationFolder), path.basename(from)));
+      const folder = await targetFolder(from, destinationFolder);
+      if (pathKey(folder) === pathKey(path.dirname(from))) return from;
+      return relocate(from, path.join(folder, path.basename(from)));
     },
-    duplicatePath(filePath) {
+    duplicatePath(filePath, destinationFolder) {
       const source = path.resolve(filePath);
       return serialized(source, async () => {
+        const folder = await targetFolder(source, destinationFolder);
         const stat = await fs.lstat(source);
         if (!stat.isFile() && !stat.isDirectory()) throw new Error('无法复制此类型的路径。');
         const parsed = path.parse(source);
         const stem = stat.isDirectory() ? parsed.base : parsed.name;
         const extension = stat.isDirectory() ? '' : parsed.ext;
-        let number = 1;
+        let number = pathKey(folder) === pathKey(parsed.dir) ? 1 : 0;
         for (;;) {
-          const suffix = number === 1 ? ' - 副本' : ` - 副本 ${number}`;
-          const destination = path.join(parsed.dir, stem + suffix + extension);
+          const suffix = !number ? '' : number === 1 ? ' - 副本' : ' - 副本 ' + number;
+          const destination = path.join(folder, stem + suffix + extension);
           try {
-            if (stat.isDirectory()) await fs.cp(source, destination, { recursive: true, errorOnExist: true, force: false });
+            // Reserve a fresh directory. fs.cp alone would merge into an
+            // existing folder, making undo trash unrelated files.
+            if (stat.isDirectory()) await fs.mkdir(destination);
             else await fs.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
-            undo.push({ kind: 'copy', to: destination });
-            return destination;
           } catch (error) {
-            if (!['EEXIST', 'ERR_FS_CP_EEXIST'].includes(error.code)) throw error;
+            if (!['EEXIST', 'EISDIR'].includes(error.code)) throw error;
             number += 1;
+            continue;
           }
+          if (stat.isDirectory()) {
+            for (const entry of await fs.readdir(source)) {
+              await fs.cp(path.join(source, entry), path.join(destination, entry),
+                { recursive: true, errorOnExist: true, force: false });
+            }
+          }
+          undo.push({ kind: 'copy', to: destination });
+          return destination;
         }
       });
     },

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, FileText, Folder, FolderOpen, List, FolderSearch, RotateCcw, FolderPlus, MoreHorizontal, ArrowUpDown } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileText, Folder, FolderOpen, List, FolderSearch, RotateCcw, FolderPlus, MoreHorizontal, ArrowUpDown, X } from 'lucide-react'
 import { desktop, native } from '../workspace/desktop.js'
 import { isComposingKey } from '../workspace/commands.js'
 import { IconButton } from './Controls.jsx'
@@ -107,6 +107,7 @@ function FileTree({ path, level, expanded, settings, refresh, watchDirectory, fo
     return <div key={item.path}>
       <button className={'tree-row ' + (active?.path === item.path ? 'selected' : '')} style={{ '--indent': level + 1 }}
         data-sidebar-row data-level={level + 1} title={item.path} aria-expanded={directory ? open : undefined}
+        draggable={!directory} data-drop-folder={directory ? item.path : undefined}
         aria-current={active?.path === item.path ? 'true' : undefined}
         onClick={() => directory ? setChildren(previous => ({ ...previous, [item.path]: !open })) : onOpen(item.path).catch(failure => notify(failure.message, true))}
         {...documentContextEvents(item, onContext)}>
@@ -119,6 +120,55 @@ function FileTree({ path, level, expanded, settings, refresh, watchDirectory, fo
         onOpen={onOpen} onContext={onContext} notify={notify}/>}
     </div>
   })
+}
+
+function useFileDrag(onTransfer) {
+  const source = useRef(null)
+  const target = useRef(null)
+  const type = 'application/x-sujian-tree-file'
+  const copy = event => desktop.platform === 'darwin' ? event.altKey : event.ctrlKey
+  function highlight(row) {
+    if (target.current === row) return
+    target.current?.removeAttribute('data-drop-active')
+    target.current = row
+    row?.setAttribute('data-drop-active', '')
+  }
+  function end() {
+    highlight(null)
+    source.current = null
+  }
+  function destination(event) {
+    if (!source.current || !event.dataTransfer.types.includes(type)) return null
+    return event.target.closest('[data-drop-folder]')
+  }
+  return {
+    onDragStart(event) {
+      const file = event.target.closest('.tree-row[draggable="true"]')
+      if (!file) return
+      source.current = file.title
+      event.dataTransfer.effectAllowed = 'copyMove'
+      event.dataTransfer.setData(type, 'file')
+    },
+    onDragOver(event) {
+      const row = destination(event)
+      highlight(row)
+      if (!row) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = copy(event) ? 'copy' : 'move'
+    },
+    onDragLeave(event) {
+      if (!target.current?.contains(event.relatedTarget)) highlight(null)
+    },
+    onDrop(event) {
+      const row = destination(event)
+      if (row) {
+        event.preventDefault()
+        onTransfer({ path: source.current, move: !copy(event) }, row.dataset.dropFolder)
+      }
+      end()
+    },
+    onDragEnd: end,
+  }
 }
 
 const minSidebar = 150;
@@ -144,7 +194,31 @@ function useViewport() {
 }
 
 export function Sidebar({ workspace, sidebar, setSidebar, outline, jump, addFolder, searchFolder, refresh, folderToExpand, notify,
-  onContext, onOpenPath, onSelectDocument, openRecovery }) {
+  onContext, onOpenPath, onSelectDocument, openRecovery, onTransfer, transferSource, onTreeAction }) {
+  const fileDrag = useFileDrag(onTransfer)
+  function treeKeys(event) {
+    if (event.defaultPrevented || isComposingKey(event.nativeEvent)) return
+    if (event.key === 'Escape' && transferSource) {
+      event.preventDefault()
+      onTreeAction('tree-cancel')
+      return
+    }
+    const row = event.target.closest('.tree-row[data-level]')
+    const mod = desktop.platform === 'darwin' ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+    if (row && mod && !event.altKey && !event.shiftKey) {
+      const action = { c: 'tree-copy', x: 'tree-cut', v: 'tree-paste' }[event.key.toLowerCase()]
+      const path = row.dataset.dropFolder || (row.draggable && row.title)
+      if (action && path) {
+        event.preventDefault()
+        if (!event.repeat) {
+          if (action === 'tree-paste' && !row.dataset.dropFolder) notify('请在目标文件夹上粘贴')
+          else onTreeAction(action, path)
+        }
+        return
+      }
+    }
+    navigateRows(event)
+  }
   const { active, docs, settings, configure, recoverable } = workspace
   const [rootOpen, setRootOpen] = useState(true)
   const [collapsed, setCollapsed] = useState(new Set())
@@ -265,7 +339,14 @@ export function Sidebar({ workspace, sidebar, setSidebar, outline, jump, addFold
       <button className={sidebar === 'outline' ? 'selected' : ''} aria-pressed={sidebar === 'outline'} onClick={() => setSidebar('outline')}>大纲</button>
       {sidebar === 'files' && <IconButton icon={FolderPlus} label={settings.workspace ? '添加文件夹' : '打开文件夹'} disabled={!native} onClick={addFolder}/>}
     </div>
-    <div className="sidebar-content" onKeyDown={navigateRows}>
+    {sidebar === 'files' && transferSource && <div className="tree-transfer">
+      <div role="status" title={transferSource.path}>
+        <strong>{transferSource.move ? '待移动' : '待复制'} · {pathTail(transferSource.path)}</strong>
+        右击目标文件夹粘贴
+      </div>
+      <IconButton icon={X} label="取消文件操作" onClick={() => onTreeAction('tree-cancel')}/>
+    </div>}
+    <div className="sidebar-content" onKeyDown={treeKeys} {...fileDrag}>
       {sidebar === 'outline' ? (
         visibleOutline.length ? visibleOutline.map(item => {
           return <div className="outline-row" key={item.line} style={{ '--indent': item.depth - 1 }}>
@@ -281,7 +362,7 @@ export function Sidebar({ workspace, sidebar, setSidebar, outline, jump, addFold
         }) : <p className="sidebar-note">文档中的标题会出现在这里。</p>
       ) : <>
         <div className="tree-root">
-          <button className="tree-row" data-sidebar-row data-level="0" aria-expanded={rootOpen} onClick={() => setRootOpen(!rootOpen)}
+          <button className="tree-row" data-sidebar-row data-level="0" data-drop-folder={settings.workspace} aria-expanded={rootOpen} onClick={() => setRootOpen(!rootOpen)}
             {...documentContextEvents({ path: settings.workspace, name: pathTail(settings.workspace), kind: 'directory' }, settings.workspace ? onContext : null)}>
             {rootOpen ? <ChevronDown size={13}/> : <ChevronRight size={13}/>}<FolderOpen size={16}/><span>{pathTail(settings.workspace) || '工作区'}</span>
           </button>
@@ -307,7 +388,7 @@ export function Sidebar({ workspace, sidebar, setSidebar, outline, jump, addFold
             const open = !folded.has(path)
             return <div key={path}>
               <div className="sidebar-split-row">
-                <button className="tree-row sidebar-folder" data-sidebar-row data-level="0" aria-expanded={open} title={path}
+                <button className="tree-row sidebar-folder" data-sidebar-row data-level="0" data-drop-folder={path} aria-expanded={open} title={path}
                   onClick={() => setFolded(previous => toggleMember(previous, path))}
                   {...documentContextEvents({ kind: 'directory', path, name: pathTail(path) }, onContext)}>
                   {open ? <ChevronDown size={13}/> : <ChevronRight size={13}/>}<FolderOpen size={16}/><span>{pathTail(path)}</span>

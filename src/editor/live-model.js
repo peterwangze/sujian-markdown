@@ -143,7 +143,10 @@ export function createLiveModel({ element, convert, idle, cancel }) {
   function replace(next) {
     const changed = next !== md;
     if (changed) {
-      raw = applyMarkdownChanges(raw, md, ranges, diffRanges(md, next));
+      // The first typed block has a generated terminator, while a document
+      // made entirely of empty paragraphs consists of explicit newlines.
+      raw = !md && !raw && next.trim() ? next.replace(/\n$/, '') :
+        applyMarkdownChanges(raw, md, ranges, diffRanges(md, next));
       md = next;
       ranges = diffRanges(raw, md);
     }
@@ -173,6 +176,7 @@ export function createLiveModel({ element, convert, idle, cancel }) {
     const current = Array.from(element.childNodes);
     const total = current.length;
     const previous = blocks.length;
+    if (!previous) return whole();
     const limit = Math.min(previous, total);
     let start = 0;
     let endBefore = previous;

@@ -24,6 +24,7 @@
 | `ED-08` 链接与图像 | 选中文字后打开插入链接，分别确认和取消。右击链接复制地址。用相对图片路径、插入本地图片和剪贴板图片，切到分栏检查。 | 链接文字、目标和位置正确。图像引用可从文档位置打开。 | 即时插入链接、选区外插入目标已通过。图片写盘和导出在后文。 |
 | `ED-09` 引用、硬换行与连续输入 | 在段落、引用、列表分别按 `Shift+Enter` 后继续输入。用中文输入法在正文和搜索中组合文字，再按回车。 | 即时编辑写入可保存的硬换行。输入法确认候选时不触发编辑命令。 | 段落、引用和列表的硬换行保存已通过 `check-markdown-desktop.mjs`。真实中文输入法候选交互待在目标平台实测。 |
 | `ED-10` 分栏预览与阅读区 | 在只读区域选字并复制，点文内锚点和折叠摘要，再试格式快捷键。 | 选区、阅读跳转和折叠可操作，正文可通过编辑区修改。 | 已通过 HTML 折叠、文内锚点和只读格式保护。见 `check-html-desktop.mjs`、`check-markdown-desktop.mjs`、`check-heading-shortcuts-desktop.mjs`。 |
+| `ED-20` 即时编辑保留空行 | 空文档按一次回车。另在文首、段间和文末连续回车，保存后重启，移到空段输入、撤销并用退格减少空行。用混排文档复测。 | 多余的空行可见且能继续输入。普通分段、代码内部换行保持，文件无占位字符。 | Windows Electron 通过 `check-live-blank-lines-desktop.mjs`，逐次核对磁盘文本与重启后的段落，覆盖 CRLF、无末尾换行、标题、列表、表格和围栏代码。 |
 
 ### 编辑器工具、媒体与状态
 
@@ -56,6 +57,8 @@
 | `FS-13` 多个文件夹同时显示 | 准备一个工作区和一个固定文件夹后打开应用，核对两棵树。分别从两棵树打开文档；在应用外于固定文件夹中新建、改名和删除文件。右击固定文件夹的根目录，选 **设为工作区**、**取消固定**、**新建文件** 和 **新建子文件夹**。从 **文档与视图 → 添加文件夹** 和侧栏右上角的按钮各添加一个文件夹，重复添加同一个。在工作区内右击子文件夹选 **固定文件夹**，再 **取消固定**。关闭应用重启。 | 工作区和每个固定的文件夹各是一棵展开的树，同层条目对齐。打开的文档在它所在的树里标记为当前文档。固定的文件夹跟随外部变化。**设为工作区** 把它移到最上面，原工作区成为一棵固定的树，两者都写入设置。**添加文件夹** 不更换工作区，重复添加不出现第二棵树。取消固定移除整棵树及其中的文件，并保存设置。工作区搜索和快速打开仍只覆盖当前工作区。 | Windows Electron 实测通过。见 `check-sidebar-folders-desktop.mjs`、`check-sidebar-tree-desktop.mjs`、`check-workspace-interactions-desktop.mjs`。 |
 | `FS-14` 调整侧栏宽度 | 拖动侧栏右缘到新宽度后松开，重启应用。把指针移到分隔条上但不按键。用 `Tab` 聚焦分隔条，按 `←`、`→`、`Shift+←/→`、`Home`、`End`。把窗口缩到 900 px 宽，再放宽，最后双击分隔条。 | 拖动时宽度跟随指针，范围是 150 至 640 px，并给编辑区留出 480 px。松开后写入设置，重启恢复原宽度。未按键的指针移动不改变宽度。键盘每次移动 16 px，按住 `Shift` 移动 64 px，`Home` 到最窄，`End` 到当前窗口允许的最宽，读屏读数随之更新。窄窗口把侧栏限制到 420 px，放宽后恢复所选宽度。双击恢复默认宽度并清除保存的值。 | Windows Electron 实测通过，见 `check-sidebar-folders-desktop.mjs`。[键盘说明](shortcut-acceptance.md#查找文件标签和视图) |
 | `FS-15` 长文档的打开、输入与撤销 | 打开一份约 15 万字符、含标题、中英混排段落、列表、表格和代码块的文档。在第 100 段末尾输入字符、回车和退格，撤销一次并重做，再到文末输入，保存后与原文逐字比对，重启后核对。另开一份约 26 万字符的文档，在文末输入并保存。 | 15 万字符的文档在即时编辑中打开，从点击到显示约 1 秒以内。输入、撤销和重做的每次按键到下一帧远低于 1.5 秒，普通按键的中位数在 0.1 秒左右。保存的文件与原文只差输入的内容。超过 20 万字符的文档以源码模式打开，可直接输入。 | Windows Electron 实测：15 万字符约 1 秒打开，普通按键中位 72 至 112 毫秒，撤销和重做 296 至 512 毫秒；26 万字符在源码模式 0.24 秒打开。对照 1.4.22，15 万字符文档每键约 3.9 秒，3 万字符每键约 0.27 秒。见 `check-large-document-desktop.mjs`、`src/editor/live-engine.test.js`、`src/editor/live-model.test.js`。 |
+| `FS-16` 树内拖动 | 把有未存修改的文件拖到折叠子目录、固定目录、根目录，试原地拖放和同名冲突。保存并从外部修改，撤销移动后继续编辑保存。按住 Ctrl 拖动复制。 | Windows Electron 通过 `check-tree-transfer-desktop.mjs`。展开目标，标签、最近打开、监视和后续保存路径随动。原地操作不入撤销栈，同名不覆盖，复制保留源。 |
+| `FS-17` 树内复制、剪切、粘贴 | 右键或 Shift+F10 选源，确认未立即写盘。取消后再复制，在原目录、其他目录粘贴并重复。用键盘剪切粘贴，测试同名、文件夹递归和同名目录。 | Windows Electron 通过 `check-tree-transfer-desktop.mjs` 和 `check-workspace-interactions-desktop.mjs`。原目录生成编号副本，异目录优先原名，同名文件夹分开存放，禁止放入自身，剪切成功后清除待操作项，复制可撤销。 |
 
 ## 查找、定位、命令与焦点
 
@@ -156,6 +159,7 @@
 | 领域 | 复测命令 |
 | --- | --- |
 | 单元检查与基础桌面流程 | `npm test`、`npm run test:desktop` |
+| 空行与文件树操作 | `node scripts/check-live-blank-lines-desktop.mjs`、`node scripts/check-tree-transfer-desktop.mjs` |
 | 编辑与指针 | `node scripts/check-heading-shortcuts-desktop.mjs`、`node scripts/check-editing-shortcuts-desktop.mjs`、`node scripts/check-editor-pointer-desktop.mjs`、`node scripts/check-shift-tab-desktop.mjs`、`node scripts/check-typed-lists-desktop.mjs`、`node scripts/check-source-formatting-desktop.mjs`、`node scripts/check-live-inline-desktop.mjs` |
 | 文件与工作区 | `node scripts/check-file-creation-desktop.mjs`、`node scripts/check-workspace-interactions-desktop.mjs`、`node scripts/check-sidebar-tree-desktop.mjs`、`node scripts/check-sidebar-folders-desktop.mjs`、`node scripts/check-outline-desktop.mjs`、`node scripts/check-large-document-desktop.mjs` |
 | 设置、窗口与拼写检查 | `node scripts/check-settings-desktop.mjs`、`node scripts/check-window-interactions-desktop.mjs`、`node scripts/check-spellcheck-desktop.mjs` |

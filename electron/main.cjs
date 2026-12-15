@@ -213,6 +213,7 @@ async function createWindow(initialPaths = [], commands = []) {
     },
   });
   const state = { window, initialPaths: [...initialPaths], commands: [...commands] };
+  state.operations = createFileOperations(knownDocuments);
   state.watcher = createWatcher({ knownDocuments, notify: (update) => {
     if (!window.isDestroyed()) window.webContents.send('sujian:external-change', update);
   } });
@@ -380,7 +381,7 @@ async function installDownloadedUpdate(owner, installId) {
   }
 }
 
-function installIpc({ assets, conversion, fonts, storage, operations }) {
+function installIpc({ assets, conversion, fonts, storage }) {
   const handle = (name, callback) => ipcMain.handle(`sujian:${name}`, (event, ...args) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     const state = states.get(window?.id);
@@ -531,13 +532,13 @@ function installIpc({ assets, conversion, fonts, storage, operations }) {
     }
   });
   handle('cancel-search', (state) => state.search?.abort());
-  handle('rename-path', (_state, ...args) => operations.renamePath(...args));
-  handle('move-path', (_state, ...args) => operations.movePath(...args));
-  handle('duplicate-path', (_state, ...args) => operations.duplicatePath(...args));
-  handle('trash-path', (_state, ...args) => operations.trashPath(...args));
-  handle('create-directory', (_state, ...args) => operations.createDirectory(...args));
-  handle('create-file', (_state, parent, name) => operations.createFile(parent, name));
-  handle('undo-file-operation', () => operations.undoFileOperation());
+  handle('rename-path', ({ operations }, ...args) => operations.renamePath(...args));
+  handle('move-path', ({ operations }, ...args) => operations.movePath(...args));
+  handle('duplicate-path', ({ operations }, ...args) => operations.duplicatePath(...args));
+  handle('trash-path', ({ operations }, ...args) => operations.trashPath(...args));
+  handle('create-directory', ({ operations }, ...args) => operations.createDirectory(...args));
+  handle('create-file', ({ operations }, parent, name) => operations.createFile(parent, name));
+  handle('undo-file-operation', ({ operations }) => operations.undoFileOperation());
   handle('set-watched-files', (state, paths) => state.watcher.setPaths(paths));
   handle('set-watched-directories', (state, paths) => state.directoryWatcher.setPaths(paths));
   handle('load-drafts', () => storage.loadDrafts());
@@ -650,7 +651,7 @@ async function launch(initialCommand) {
   const preferences = await storage.loadPreferences().catch(() => ({}));
   session.defaultSession.setSpellCheckerEnabled(preferences?.proseSpellcheck === true);
   remoteMediaAllowed = Boolean(preferences?.remoteMedia);
-  installIpc({ assets, conversion, fonts, storage, operations: createFileOperations() });
+  installIpc({ assets, conversion, fonts, storage });
   setHotkeys(preferences?.hotkeys);
   servicesReady = true;
   const timeout = smokeTest ? setTimeout(() => { console.error('Sujian desktop smoke test timed out.'); app.exit(1); }, 20000) : null;

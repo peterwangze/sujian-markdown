@@ -24,6 +24,7 @@ import { formatLiveSelection } from './live-inline-format.js';
 import { openEnclosingDetails, scrollToMarkdownAnchor } from './markdown-anchors.js';
 import { matchMarkdown, markdownSearchPattern, projectMarkdownEdit, replacementText, spliceChanges } from './markdown-edits.js';
 import { createLiveModel, isCaretMarker, serveMarkdown } from './live-model.js';
+import { preserveLiveBlankLines } from './live-blank-lines.js';
 import { speedUpLiveEngine } from './live-engine.js';
 import { handleRichCodeKeys } from './rich-code-keys.js';
 import { handleRichListKeys, handleRichListTrigger } from './rich-list-keys.js';
@@ -702,6 +703,7 @@ export function Editor({
           speedUpLiveEngine(instance.vditor);
           const editable = instance.vditor.ir.element;
           const lute = instance.vditor.lute;
+          preserveLiveBlankLines(lute);
           const convert = lute.VditorIRDOM2Md;
           // Lute's conversion of the DOM, as Vditor reports it.
           live.current = createLiveModel({

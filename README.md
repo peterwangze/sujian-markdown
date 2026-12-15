@@ -6,7 +6,7 @@
 
 <p align="center"><strong>写作时看见排版，改稿时看清变化。</strong></p>
 <p align="center">给长文、技术文档和改稿用的本地 Markdown 编辑器。边写边看排版，用键盘找到文件和命令，再把确认过的改动交付出去。</p>
-<p align="center"><a href="https://github.com/peterwangze/sujian-markdown/releases/tag/v1.4.23"><strong>下载 v1.4.23 离线安装包</strong></a> · Windows / macOS / Linux</p>
+<p align="center"><a href="https://github.com/peterwangze/sujian-markdown/releases/tag/v1.4.24"><strong>下载 v1.4.24 离线安装包</strong></a> · Windows / macOS / Linux</p>
 
 ## 用顺手的方式写作
 
@@ -17,6 +17,7 @@
 - **手留在键盘上，写完一段再切文档。** 在即时、源码或分栏编辑区按 `Ctrl/⌘+1` 到 `6` 设置标题，按 `Ctrl/⌘+0` 转回正文。用 `Ctrl/⌘+B` 加粗、`Ctrl/⌘+K` 插入链接、`Ctrl/⌘+P` 按文件名定位，或用 `Ctrl+Tab` 切到下一份文档。在 **设置 → 快捷键** 搜索命令，按下自己的组合键即可录入。遇到冲突会显示占用的命令，每个命令都可恢复默认。[分场景快捷键清单](docs/shortcut-acceptance.md)
 - **少一次伸手拿鼠标。** 文件侧栏可用方向键在条目间移动、展开和折叠目录。工具菜单支持方向键选择和 `Esc` 返回。在标签栏用 `Delete` 关闭文件后，可以接着用方向键操作剩余标签。
 - **一眼看出文档在哪一层。** 文件树中同层的文件和文件夹共用对齐起点，子项逐层向右缩进。窄侧栏也可以滚动查看深层文件名。
+- **把空行留给下一次写作。** 在即时编辑中用回车给文首、段落之间和文末留出空行。保存再打开，仍能把光标移到空行上接着写。文件里保留普通换行，阅读和导出仍按 Markdown 规则排版。
 - **让几个文件夹同时留在侧栏。** 点侧栏右上角的 **添加文件夹**，或右击文件夹选 **固定文件夹**。固定的文件夹和工作区并排，各成一棵树，切换到别的工作区后仍在。右击固定的文件夹可 **设为工作区** 或 **取消固定**，其中的文档可以直接打开和新建。工作区搜索与快速打开仍只覆盖当前工作区。
 - **把侧栏拖到顺手的宽度。** 拖动侧栏右缘即可调宽，宽度随设置保存，双击右缘恢复默认。用键盘聚焦右缘后，方向键每次移动 16 px，按住 `Shift` 移动 64 px，`Home` 和 `End` 到两端。
 - **长文档打开和输入不再卡住。** 即时编辑只换算改动到的段落，撤销和重做不再逐个搜索全文。在一台 Windows 电脑上实测 15 万字符的文档：打开约 0.7 秒，连续输入每键约 0.07 秒，撤销和重做各在半秒以内；1.4.22 打开约 1.6 秒，每键约 3.9 秒。超过 20 万字符的文档以源码模式打开。
@@ -28,6 +29,16 @@
 <img src="docs/images/sujian-shortcuts.png" alt="素笺快捷键设置正在录制一级标题的组合键，并指出它与二级标题冲突。" width="650">
 
 <img src="docs/images/sujian-sidebar-tree.png" alt="素笺文件树中，同层文件与文件夹对齐，深层子项逐层向右缩进。" width="230">
+
+## 在文件树里整理稿件
+
+把正在写的稿子拖到左侧的「归档」文件夹，松手后目录会展开。打开的标签和未保存的修改跟着文件走。按住 Windows / Linux 的 `Ctrl` 或 macOS 的 `Option` 拖动可以保留原件，复制到目标文件夹。
+
+<img src="docs/images/sujian-file-transfer.png" alt="素笺文件树显示待复制的发布计划，右击归档文件夹可直接粘贴。" width="360">
+
+- **先选稿件，再选去处。** 右击文件或文件夹选 **复制** 或 **剪切**，再右击原目录、工作区、子文件夹或固定文件夹选 **粘贴**。可以用 `Ctrl/⌘+C`、`X`、`V` 完成同样的操作。在树里按 `Esc` 可取消。
+- **为不同读者准备多份稿件。** 复制取磁盘上已保存的版本，可在同一窗口多次粘贴。遇到同名项会自动加「副本」和编号。移动遇到同名项会停止，可换一个目录再粘贴。右击选择 **撤销文件操作** 可撤回上一步。
+- **整理带图文档。** 移动单个文件不会改写相对链接，也不会连带移动图片目录。要一起带走图片，可以先收拢图片，再剪切包含稿件和资源的上层文件夹。跨磁盘整理请用复制和粘贴。
 
 ## 在要操作的地方右击
 
@@ -128,15 +139,15 @@ Windows 使用安装目录中的 `Sujian.exe`。macOS 使用 `/Applications/Suji
 
 | 系统 | x64 / Intel | ARM64 / Apple 芯片 |
 | --- | --- | --- |
-| Windows | [EXE](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/Sujian-1.4.23-win-x64.exe) | [EXE](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/Sujian-1.4.23-win-arm64.exe) |
-| macOS 13+ | [DMG](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/Sujian-1.4.23-mac-x64.dmg) | [DMG](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/Sujian-1.4.23-mac-arm64.dmg) |
-| Linux | [AppImage](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/Sujian-1.4.23-linux-x86_64.AppImage) · [DEB](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/Sujian-1.4.23-linux-amd64.deb) | [AppImage](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/Sujian-1.4.23-linux-arm64.AppImage) · [DEB](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/Sujian-1.4.23-linux-arm64.deb) |
+| Windows | [EXE](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/Sujian-1.4.24-win-x64.exe) | [EXE](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/Sujian-1.4.24-win-arm64.exe) |
+| macOS 13+ | [DMG](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/Sujian-1.4.24-mac-x64.dmg) | [DMG](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/Sujian-1.4.24-mac-arm64.dmg) |
+| Linux | [AppImage](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/Sujian-1.4.24-linux-x86_64.AppImage) · [DEB](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/Sujian-1.4.24-linux-amd64.deb) | [AppImage](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/Sujian-1.4.24-linux-arm64.AppImage) · [DEB](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/Sujian-1.4.24-linux-arm64.deb) |
 
 - **Windows** 双击 EXE 安装。安装包未做 Authenticode 签名。ARM64 版的 Pandoc 使用 Windows 11 的 x64 仿真。
 - **macOS** 挂载 DMG 后，将素笺拖到“应用程序”。此版本采用临时签名，首次启动时可能需要在“隐私与安全性”中允许打开。[Apple 打开应用说明](https://support.apple.com/en-us/102445)
 - **Linux** 赋予 AppImage 执行权限后打开，或通过软件包管理器安装 DEB。运行依赖发行版提供的 Chromium 系统库。
 
-安装包包含应用运行时、渲染资源、字体与 Pandoc。六种系统与架构组合均通过成品启动检查。[SHA-256 清单](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.23/SHA256SUMS.txt) · [构建与验证记录](https://github.com/peterwangze/sujian-markdown/actions/workflows/release.yml)
+安装包包含应用运行时、渲染资源、字体与 Pandoc。六种系统与架构组合均通过成品启动检查。[SHA-256 清单](https://github.com/peterwangze/sujian-markdown/releases/download/v1.4.24/SHA256SUMS.txt) · [构建与验证记录](https://github.com/peterwangze/sujian-markdown/actions/workflows/release.yml)
 
 点击窗口右下角的版本号，打开 **关于素笺 → 检查更新**。素笺会查询 GitHub 的最新正式版，告诉你是否已经是最新版。发现新版时，可以直接阅读更新内容，并下载适合当前系统和架构的安装包。Linux 可选择 AppImage 或 DEB。
 

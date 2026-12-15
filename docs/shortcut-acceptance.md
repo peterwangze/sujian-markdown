@@ -39,7 +39,7 @@ Typora 还提供逐级升降标题、清除格式、选词、选单元格和删�
 
 | 焦点位置 | 按键 | 即时编辑 | 源码及分栏编辑区 |
 | --- | --- | --- | --- |
-| 普通段落 | `Enter`、`Shift+Enter` | 新建段落或在当前段落内插入可保存的 `<br>`。 | `Enter` 延续 Markdown 文本结构，`Shift+Enter` 按源码换行。显式硬换行可直接输入 Markdown 或 `<br>`。 |
+| 普通段落 | `Enter`、`Shift+Enter` | 回车新建段落，文首、段间和文末多按的回车在保存重开后保留，可用退格删除。Shift+Enter 在段内插入可保存的 `<br>`。 | `Enter` 延续 Markdown 文本结构，`Shift+Enter` 按源码换行。显式硬换行可直接输入 Markdown 或 `<br>`。 |
 | 普通段落 | `Tab`、`Shift+Tab` | 单独光标插入可保存的空白或减少行首缩进。 | 缩进或减少当前行或选区内各行的缩进。 |
 | 列表、任务、引用 | `Enter`、`Backspace` | 回车续项或续写引用，空列表项可以退出当前层。退格按当前位置删除内容。 | 回车延续 Markdown 标记，任务新项为未勾选，空项退出当前层。标记边缘退格按 Markdown 结构退回。 |
 | 输入无序列表标记 | `*`、`-` 或 `+` 后按空格 | 在段首开始列表并把光标放在第一项正文。引用内和列表内按所在层级开始列表。围栏代码、行中和转义符后的字符按文字输入。 | 保留输入的 Markdown 标记。分栏在预览区呈现列表。 |
@@ -111,6 +111,8 @@ Windows Electron 的即时、源码和分栏桌面回归已通过。测试使用
 | 焦点位置 | 按键 | 预期与检查点 |
 | --- | --- | --- |
 | 文件树和侧栏列表 | `↑`、`↓`、`Home`、`End`、`←`、`→`、`Enter`、`Space` | 上下与首尾键移动焦点，左右键折叠、展开或定位父子行，确认打开当前文档或展开文件夹。 |
+| 文件树的文件与文件夹 | `Mod+C`、`Mod+X`、`Mod+V`、`Esc` | 复制或剪切焦点项，聚焦目标文件夹粘贴。复制可反复粘贴，剪切成功后清除，失败可重试。菜单关闭后在树中按 Esc 取消。使用窗口内的待操作项，正文和输入框仍操作文字。沿用保留键，旧设置无需迁移。 |
+| 从文件树拖动文档 | Win/Linux `Ctrl`，macOS `Option` | 不按修饰键时移动，按住拖到目标目录时复制。Windows 已实测，macOS 和 Linux 的交互需在对应系统复测。 |
 | 编辑区、文件树、标签 | `Shift+F10` 或菜单键 | 对当前焦点打开上下文菜单。正文有选区时优先提供剪切、复制与格式，光标位置优先提供插入和粘贴。文件夹菜单可在当前目录新建文档或进入 Git 版本管理；固定的文件夹另有 **取消固定** 和 **设为工作区**。已保存的文档菜单可查看 Git 提交历史或收拢图片。 |
 | 侧栏右缘（分隔条） | `←`、`→`、`Shift+←/→`、`Home`、`End` | 按 **调整侧栏宽度** 一行的步长改变宽度，读屏软件读出新宽度。这些按键只在分隔条获得焦点时生效，不进入命令表，也不与自定义快捷键冲突。用 `Tab` 经过时分隔条可获得焦点。 |
 | 上下文菜单 | `↑`、`↓`、`Home`、`End`、`Enter`、`Space`、`Esc`、`Tab` | 导航并执行当前菜单项。`Esc` 关闭并还原触发点，正文场景也还原选区。`Tab` 关闭并继续焦点导航。 |
@@ -146,6 +148,7 @@ Windows Electron 的即时、源码和分栏桌面回归已通过。测试使用
 | 全屏与新建窗口 | `npm run build` 后运行 `node scripts/check-window-interactions-desktop.mjs` |
 | 多个文件夹、侧栏宽度的鼠标与键盘操作 | `npm run build` 后运行 `node scripts/check-sidebar-folders-desktop.mjs` |
 | 文件树的键盘导航与固定文件夹 | `npm run build` 后运行 `node scripts/check-sidebar-tree-desktop.mjs` |
+| 即时模式的回车与树内文件操作 | `npm run build` 后运行 `node scripts/check-live-blank-lines-desktop.mjs` 和 `node scripts/check-tree-transfer-desktop.mjs` |
 | 长文档里的输入、撤销与重做 | `npm run build` 后运行 `node scripts/check-large-document-desktop.mjs` |
 | 撤销补丁与文档文本估价的单元检查 | `node --test src/editor/live-engine.test.js src/editor/live-model.test.js` |
 | 桌面文档基本流程 | `npm run test:desktop` |
